@@ -19,7 +19,10 @@ export const SITE = {
   instagram: "@ovs_mun",
   refPrefix: "OVS26",
   fees: {
-    individual: 500, // registration fee, per delegate
+    individual: 500, // registration fee for an individual delegate
+    delegate: 500, // fee per delegate in a delegation (there is NO delegation fee)
+    delegationMin: 3, // smallest delegation
+    delegationMax: 6, // largest delegation
   },
   // Registrations are saved by the backend in /server (Node + MongoDB). See README.md.
   ambassadorForms: {
@@ -177,11 +180,17 @@ export const COMMITTEES = [
 
 export const FEES = {
   heading: "Registration fee",
-  title: ["One seat. ", "One fee."],
+  title: ["Come alone or ", "bring your team."],
   individual: {
     label: "Individual · 1 person",
     title: "Individual delegate",
-    points: ["Register on your own, no team needed.", "PKR 500 per person, no delegation fee.", "Pick two committee preferences."],
+    points: ["Register on your own, no team needed.", "PKR 500 per person.", "Pick two committee preferences."],
+  },
+  delegation: {
+    label: "Delegation · 3–6 members",
+    title: "Delegation",
+    badge: "No delegation fee",
+    points: ["Register your institute or group as one team.", "PKR 500 per delegate. The delegation itself is free.", "The head delegate fills in one form for the whole team."],
   },
 };
 
@@ -199,18 +208,19 @@ export const STATS = [
 ];
 
 export const STEPS = [
-  { title: "Fill in the form", text: "Register as an individual delegate with your details and two committee preferences." },
-  { title: "Send the fee", text: "Pay PKR 500 by EasyPaisa, Allied Bank transfer or UK bank transfer." },
+  { title: "Fill in the form", text: "Register as an individual delegate, or as a delegation of 3–6 delegates, with two committee preferences each." },
+  { title: "Send the fee", text: "Pay PKR 500 per delegate (no delegation fee) by EasyPaisa, Allied Bank transfer or UK bank transfer." },
   { title: "Upload payment screenshot", text: "Attach a screenshot of your payment and submit. You'll get a reference number." },
   { title: "Get confirmed by email", text: "Your seat confirmation and any further registration updates will be sent to you by email." },
 ];
 
 export const FAQ = [
   { q: "Is the conference fully online?", a: "Yes! OVS MUN 2026 is a fully virtual Model United Nations conference. Participants can join from the comfort of their homes using a laptop or computer and a stable internet connection." },
-  { q: "Who can take part?", a: "OVS MUN is open to eligible students registering as individual delegates. Private delegates and institutional delegations are not accepted." },
+  { q: "Who can take part?", a: "OVS MUN is open to eligible students. You can register on your own as an individual delegate, or as part of a delegation of 3–6 delegates." },
   { q: "Do I need previous MUN experience?", a: "Not at all! Both beginners and experienced delegates are welcome. OVS MUN provides an opportunity to develop public speaking, debating, diplomacy, negotiation and leadership skills." },
-  { q: "How much does it cost?", a: "The registration fee is PKR 500 per individual delegate." },
-  { q: "How do I register?", a: "Complete the individual delegate registration form available on the OVS MUN website, provide the required information and submit your payment proof for verification." },
+  { q: "How much does it cost?", a: "PKR 500 per delegate. There is no delegation fee, so a delegation pays only PKR 500 for each member (for example PKR 1,500 for 3 delegates)." },
+  { q: "Can I register my whole team?", a: "Yes. Choose \"Delegation\" on the registration form. The head delegate fills in one form for 3–6 delegates and makes one payment of PKR 500 per delegate. Delegations are free: there is no extra delegation fee." },
+  { q: "How do I register?", a: "Complete the registration form on the OVS MUN website as an individual delegate or as a delegation, provide the required information and submit your payment proof for verification." },
   { q: "How do I pay?", a: "Follow the payment instructions provided on the registration form. Once the payment is completed, upload a clear screenshot or receipt as proof of payment." },
   { q: "How will I know my registration is confirmed?", a: "Once your registration details and payment have been successfully verified, you will receive a confirmation email from the OVS MUN team." },
   { q: "When will I know my committee and portfolio?", a: "Committee and portfolio allocations will be communicated through your registered email address before the conference." },

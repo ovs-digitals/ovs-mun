@@ -21,7 +21,10 @@ const MONGODB_URI = process.env.MONGODB_URI || "mongodb://127.0.0.1:27017/ovs-mu
 const ADMIN_USERNAME = process.env.ADMIN_USERNAME || "admin";
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || "change-this-password";
 const JWT_SECRET = process.env.JWT_SECRET || crypto.randomBytes(32).toString("hex");
-const FEE = Number(process.env.FEE_PKR) || 500;
+const FEE = Number(process.env.FEE_PKR) || 500; // individual delegate
+const DELEGATE_FEE = Number(process.env.DELEGATE_FEE_PKR) || FEE; // per delegate in a delegation (no delegation fee)
+const DELEGATION_MIN = 3;
+const DELEGATION_MAX = 6;
 const REF_PREFIX = "OVS26";
 const COMMITTEES = ["UNHRC", "UNW", "UNSC", "PNA", "CRISIS"];
 const UPLOAD_DIR = path.join(__dirname, "uploads");
@@ -45,6 +48,9 @@ const registrationSchema = new mongoose.Schema(
     referral: { type: String, default: "", trim: true },
     c1: { type: String, enum: COMMITTEES, required: true },
     c2: { type: String, enum: COMMITTEES, required: true },
+    type: { type: String, enum: ["individual", "delegation"], default: "individual" },
+    count: { type: Number, default: 1 },
+    delegates: [{ _id: false, name: String, email: String, c1: String, c2: String }],
     total: { type: Number, default: FEE },
     slip: { file: String, originalName: String, mime: String, size: Number },
     status: { type: String, enum: ["pending", "approved", "rejected"], default: "pending", index: true },
@@ -78,6 +84,7 @@ const isEmail = (v) => /^\S+@\S+\.\S+$/.test(v || "");
 const pub = (r) => ({
   id: r._id, reference: r.reference, name: r.name, institute: r.institute, city: r.city,
   phone: r.phone, email: r.email, referral: r.referral, c1: r.c1, c2: r.c2, total: r.total,
+  type: r.type || "individual", count: r.count || 1, delegates: r.delegates || [],
   hasSlip: Boolean(r.slip?.file), slipName: r.slip?.originalName || "", slipType: r.slip?.mime || "",
   status: r.status, rejectionReason: r.rejectionReason, reviewedAt: r.reviewedAt,
   submittedAt: r.createdAt,
@@ -109,10 +116,26 @@ app.post("/api/registrations", (req, res) => {
       if (!COMMITTEES.includes(b.c1) || !COMMITTEES.includes(b.c2) || b.c1 === b.c2) { cleanup(); return res.status(400).json({ ok: false, error: "Pick two different committees." }); }
       if (!req.file) return res.status(400).json({ ok: false, error: "Upload your payment slip (image or PDF)." });
 
+      // Delegation: 3–6 delegates, PKR DELEGATE_FEE each, no delegation fee
+      const isDel = b.type === "delegation";
+      let delegates = [];
+      if (isDel) {
+        try { delegates = JSON.parse(b.delegates || "[]"); } catch { delegates = null; }
+        if (!Array.isArray(delegates) || delegates.length < DELEGATION_MIN || delegates.length > DELEGATION_MAX) {
+          cleanup(); return res.status(400).json({ ok: false, error: `A delegation needs ${DELEGATION_MIN}–${DELEGATION_MAX} delegates.` });
+        }
+        delegates = delegates.map((d) => ({ name: String(d?.name || "").trim(), email: String(d?.email || "").trim().toLowerCase(), c1: d?.c1, c2: d?.c2 }));
+        const bad = delegates.findIndex((d) => !d.name || !isEmail(d.email) || !COMMITTEES.includes(d.c1) || !COMMITTEES.includes(d.c2) || d.c1 === d.c2);
+        if (bad !== -1) { cleanup(); return res.status(400).json({ ok: false, error: `Check the details of delegate ${bad + 1}.` }); }
+      }
+      const count = isDel ? delegates.length : 1;
+
       const reg = await Registration.create({
         reference: await newReference(),
         name: b.name, institute: b.institute, city: b.city, phone: b.phone, email: b.email,
-        referral: b.referral || "", c1: b.c1, c2: b.c2, total: FEE,
+        referral: b.referral || "", c1: b.c1, c2: b.c2,
+        type: isDel ? "delegation" : "individual", count, delegates,
+        total: isDel ? count * DELEGATE_FEE : FEE,
         slip: { file: req.file.filename, originalName: req.file.originalname, mime: req.file.mimetype, size: req.file.size },
       });
       res.status(201).json({ ok: true, reference: reg.reference, status: reg.status });

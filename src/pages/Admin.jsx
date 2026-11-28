@@ -25,10 +25,14 @@ const waLink = (phone) => {
   return p ? `https://wa.me/${p}` : null;
 };
 
+const isDelegation = (r) => r.type === "delegation" && (r.delegates || []).length > 0;
+const people = (r) => (isDelegation(r) ? r.delegates.length : 1);
+
 function downloadCsv(rows) {
-  const head = ["Reference", "Submitted", "Name", "Institute", "City", "Phone", "Email", "Committee 1", "Committee 2", "Referral", "Fee (PKR)", "Status", "Rejection reason"];
+  const head = ["Reference", "Submitted", "Type", "Delegates", "Name", "Institute", "City", "Phone", "Email", "Committee 1", "Committee 2", "Delegation members", "Referral", "Fee (PKR)", "Status", "Rejection reason"];
   const esc = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
-  const lines = [head, ...rows.map((r) => [r.reference, fmtDate(r.submittedAt), r.name, r.institute, r.city, r.phone, r.email, r.c1, r.c2, r.referral, r.total, STATUS[r.status]?.label, r.rejectionReason])]
+  const memberText = (r) => (r.delegates || []).map((d, i) => `${i + 1}. ${d.name} <${d.email}> ${d.c1}/${d.c2}`).join("; ");
+  const lines = [head, ...rows.map((r) => [r.reference, fmtDate(r.submittedAt), isDelegation(r) ? "Delegation" : "Individual", r.count || 1, r.name, r.institute, r.city, r.phone, r.email, r.c1, r.c2, memberText(r), r.referral, r.total, STATUS[r.status]?.label, r.rejectionReason])]
     .map((l) => l.map(esc).join(","));
   const blob = new Blob(["﻿" + lines.join("\n")], { type: "text/csv;charset=utf-8" });
   const a = document.createElement("a");
@@ -202,14 +206,16 @@ export default function Admin() {
     return [...all]
       .sort((a, b) => new Date(b.submittedAt) - new Date(a.submittedAt))
       .filter((r) => filter === "all" || r.status === filter)
-      .filter((r) => !committee || r.c1 === committee || r.c2 === committee)
-      .filter((r) => !t || [r.name, r.reference, r.institute, r.city, r.email, r.phone].some((v) => String(v || "").toLowerCase().includes(t)));
+      .filter((r) => !committee || r.c1 === committee || r.c2 === committee || (r.delegates || []).some((d) => d.c1 === committee || d.c2 === committee))
+      .filter((r) => !t || [r.name, r.reference, r.institute, r.city, r.email, r.phone, ...(r.delegates || []).flatMap((d) => [d.name, d.email])].some((v) => String(v || "").toLowerCase().includes(t)));
   }, [list, q, filter, committee]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!token) return <AdminLogin onLogin={(t) => { ss.set(t); setToken(t); }} />;
 
   const approved = count("approved");
   const fee = SITE.fees.individual;
+  const received = all.filter((r) => r.status === "approved").reduce((sum, r) => sum + (r.total || fee), 0);
+  const students = all.reduce((sum, r) => sum + people(r), 0);
 
   return (
     <section className="admin container">
@@ -235,9 +241,9 @@ export default function Admin() {
 
       <div className="admin-stats four">
         {[
-          ["all", "Registered", all.length, "students"],
+          ["all", "Registered", all.length, `forms · ${students} students`],
           ["pending", "Pending review", count("pending"), "slips to check"],
-          ["approved", "Approved", approved, `${pkr(approved * fee)} received`],
+          ["approved", "Approved", approved, `${pkr(received)} received`],
           ["rejected", "Rejected", count("rejected"), "slips not accepted"],
         ].map(([k, label, n, sub]) => (
           <button key={k} className={`a-stat s-${k} ${filter === k ? "on" : ""}`} onClick={() => setFilter(k)}>
@@ -277,18 +283,26 @@ export default function Admin() {
                 <div className="a-name">
                   <b>{r.name}</b>
                   <span className={`pill ${st.cls}`}>{st.label}</span>
+                  {isDelegation(r) && <span className="pill delegation">Delegation · {r.delegates.length}</span>}
                 </div>
                 <div className="a-sub">{r.institute} · {r.city}</div>
                 <div className="a-meta">
                   <span className="mono">{r.reference}</span>
                   <span>{fmtDate(r.submittedAt)}</span>
-                  <span>Committees: <b>{r.c1}</b> / {r.c2}</span>
+                  {!isDelegation(r) && <span>Committees: <b>{r.c1}</b> / {r.c2}</span>}
                   {r.referral && <span>Referral: {r.referral}</span>}
                 </div>
                 <div className="a-contact">
                   {wa ? <a href={wa} target="_blank" rel="noreferrer">WhatsApp {r.phone}</a> : <span>{r.phone}</span>}
                   <a href={`mailto:${r.email}`}>{r.email}</a>
                 </div>
+                {isDelegation(r) && (
+                  <ol className="a-members">
+                    {r.delegates.map((d, i) => (
+                      <li key={i}><b>{d.name}</b> · <a href={`mailto:${d.email}`}>{d.email}</a> · <b>{d.c1}</b> / {d.c2}</li>
+                    ))}
+                  </ol>
+                )}
                 {r.status === "rejected" && r.rejectionReason && <div className="a-reason">Reason: {r.rejectionReason}</div>}
                 {r.status === "approved" && (
                   <div className={`a-mail ${r.emailSentAt ? "ok" : "bad"}`}>

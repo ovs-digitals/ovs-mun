@@ -4,6 +4,7 @@
 // no backend is needed. Sample students are shown and everything is saved in
 // this browser only.
 import { SAMPLE_REGISTRATIONS, demoSlip } from "../data/sampleRegistrations";
+import { SITE } from "../data/site";
 
 export const DEMO = import.meta.env.VITE_DEMO === "1";
 export const DEMO_USER = "admin";
@@ -64,7 +65,10 @@ export async function submitRegistration(fields, slip) {
     const reference = `OVS26-${Math.floor(Math.random() * 90000) + 10000}`;
     const slipData = slip.size < 1500000 ? await readFile(slip) : "";
     demoSave([{
-      id: reference, reference, ...fields, email: fields.email.toLowerCase(), total: 500, hasSlip: true,
+      id: reference, reference, ...fields, email: fields.email.toLowerCase(), hasSlip: true,
+      ...(fields.type === "delegation"
+        ? { count: Number(fields.count), delegates: JSON.parse(fields.delegates), total: Number(fields.count) * SITE.fees.delegate }
+        : { type: "individual", count: 1, total: SITE.fees.individual }),
       slipName: slip.name, slipType: slip.type, slipData, status: "pending", rejectionReason: "",
       submittedAt: new Date().toISOString(),
     }, ...demoList()]);
